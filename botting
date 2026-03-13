@@ -1,0 +1,316 @@
+repeat task.wait() until game:IsLoaded()
+task.wait(2)
+
+local players = game:GetService("Players")
+local http_service = game:GetService("HttpService")
+local client = players.LocalPlayer
+
+local whitelisted_players = {
+	["USERNAME"] = true,
+	["USERNAME"] = true,
+	["USERNAME"] = true
+}
+
+print("cool cool")
+
+if not whitelisted_players[client.Name] then
+	return
+end
+
+print("up u")
+
+local pd_webhook =
+'webhook'
+
+local non_rare_webhook =
+'webhook'
+
+local rare_artifact_webhook =
+'webhook'
+
+local azael_webhook =
+'webhook'
+
+local Castle_Rock =
+'webhook'
+
+
+
+local function get_castle_rock_minutes()
+	local ok, minutes = pcall(function()
+		local monsterSpawns = workspace:FindFirstChild("MonsterSpawns")
+		if not monsterSpawns then return nil end
+
+		local triggers = monsterSpawns:FindFirstChild("Triggers")
+		if not triggers then return nil end
+
+		local snake = triggers:FindFirstChild("CastleRockSnake")
+		if not snake then return nil end
+
+		local lastSpawned = snake:FindFirstChild("LastSpawned")
+		if not lastSpawned or typeof(lastSpawned.Value) ~= "number" or lastSpawned.Value <= 0 then
+			return nil
+		end
+
+		local diff = os.time() - lastSpawned.Value
+		if diff < 0 then return nil end
+
+		return math.floor(diff / 60)
+	end)
+
+	if ok then return minutes end
+	return nil
+end
+
+
+local function build_player_field()
+	local player_list = {}
+	local player_count = 0
+
+	for _, player in players:GetPlayers() do
+		if player ~= client then
+			player_count += 1
+			if #player_list < 15 then
+				table.insert(player_list,
+					string.format("[%s](https://www.roblox.com/users/%d/profile)", player.Name, player.UserId))
+			end
+		end
+	end
+
+	return {
+		["name"] = string.format("Players (%d/23):", player_count),
+		["value"] = table.concat(player_list, "\n"),
+		["inline"] = false
+	}
+end
+
+function get_server_name()
+	local rs = game:GetService("ReplicatedStorage")
+	local folder = rs:FindFirstChild("ServerInfo")
+	if folder then
+		local info = folder:FindFirstChild(game.JobId)
+		if info and info:FindFirstChild("ServerName") then
+			return info.ServerName.Value
+		end
+	end
+	return "Unknown"
+end
+
+function get_region_name()
+	local rs = game:GetService("ReplicatedStorage")
+	local folder = rs:FindFirstChild("ServerInfo")
+	if folder then
+		local info = folder:FindFirstChild(game.JobId)
+		if info and info:FindFirstChild("Region") then
+			return info.Region.Value
+		end
+	end
+	return "Unknown"
+end
+
+game.Players.LocalPlayer.CharacterAdded:Connect(function()
+	task.wait(3)
+
+	local minutes = get_castle_rock_minutes()
+	print("Castle Rock minutes:", minutes)
+
+	if minutes and minutes >= 120 then
+		local cfg = {
+			url = Castle_Rock,
+			content = "<@&1478967834045579314>",
+			title = "**Castle Rock Times**"
+		}
+
+		request({
+			Url = cfg.url,
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json" },
+			Body = http_service:JSONEncode({
+				["content"] = cfg.content,
+				["embeds"] = {{
+					["title"] = cfg.title,
+					["type"] = "rich",
+					["color"] = tonumber(0xffffff),
+					["fields"] = {
+						{ ["name"] = "Minutes Since Last Loot:", ["value"] = tostring(minutes), ["inline"] = true },
+						{ ["name"] = "Server name:", ["value"] = get_server_name(), ["inline"] = true },
+						{ ["name"] = "Region", ["value"] = get_region_name(), ["inline"] = true },
+						{ ["name"] = "JobID", ["value"] = game.JobId, ["inline"] = true },
+						build_player_field()
+					}
+				}}
+			})
+		})
+	end
+end)
+
+
+print("siuuuuuuuuu")
+repeat task.wait() until client.Character
+print("wooooooow")
+
+local areas_folder = workspace:FindFirstChild("AreaMarkers")
+local area_whitelist = {}
+if areas_folder then
+	for _, part in areas_folder:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(area_whitelist, part)
+		end
+	end
+end
+
+print("skibidi")
+
+
+local function on_trinket_found(trinket, trinket_name)
+	print(trinket_name .. " found!")
+
+	local origin = trinket.Position
+	local direction = Vector3.new(0, 10000, 0)
+	local location = "Unknown Area"
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Whitelist
+	params.FilterDescendantsInstances = area_whitelist
+
+	local result = workspace:Raycast(origin, direction, params)
+	if result then location = result.Instance.Name end
+
+	local webhook_map = {
+		["Rift Gem"] = { url = rare_artifact_webhook, content = "@everyone", title = "**🔥 RIFT GEM FOUND! 🔥**" },
+		["Phoenix Down"] = { url = pd_webhook, content = "<@&1362830030304182373>", title = "**PHOENIX DOWN FOUND!**" },
+		["Mysterious Artifact"] = { url = rare_artifact_webhook, content = "@everyone", title = "**🔥 MYSTERIOUS ARTIFACT FOUND! 🔥**" },
+		["Amulet of the White King"] = { url = non_rare_webhook, content = "<@&1362830059127443546>", title = "**WKA FOUND!**" },
+		["Lannis Amulet"] = { url = non_rare_webhook, content = "<@&1362830059127443546>", title = "**LANNIS AMULET FOUND!**" },
+		["Night Stone"] = { url = non_rare_webhook, content = "<@&1362830059127443546>", title = "**NIGHT STONE FOUND!**" },
+		["Azael Horn"] = { url = azael_webhook, content = "<@&1362829986473578716>", title = "**AZAEL HORNS FOUND!**" },
+		["Howler Friend"] = { url = non_rare_webhook, content = "<@&1362830059127443546>", title = "**HOWLER FRIEND FOUND!**" },
+		["Castle Rock Timer"] = { url = Castle_Rock, content = "<@&1478967834045579314>", title = "**Castle Rock Times**" },
+	}
+
+	local webhook_config = webhook_map[trinket_name]
+	if not webhook_config then return end
+
+	local region = get_region_name()
+	if region == "Vessel's Mausoleum" then webhook_config.content = "" end
+
+	request({
+		Url = webhook_config.url,
+		Method = "POST",
+		Headers = { ["Content-Type"] = "application/json" },
+		Body = http_service:JSONEncode({
+			["content"] = webhook_config.content,
+			["embeds"] = {{
+				["title"] = webhook_config.title,
+				["type"] = "rich",
+				["color"] = tonumber(0xffffff),
+				["fields"] = {
+					{ ["name"] = "Server name:", ["value"] = get_server_name(), ["inline"] = true },
+					{ ["name"] = "Region", ["value"] = region, ["inline"] = true },
+					{ ["name"] = "Trinket", ["value"] = trinket_name, ["inline"] = true },
+					{ ["name"] = "Area", ["value"] = location, ["inline"] = true },
+					{ ["name"] = "JobID", ["value"] = game.JobId, ["inline"] = true },
+					{
+						["name"] = "Castle Rock Last Looted",
+						["value"] = tostring(get_castle_rock_minutes() or "Unknown"),
+						["inline"] = true
+					},
+					build_player_field()
+				}
+			}}
+		})
+	})
+	end
+
+
+
+
+local function check_trinket(part)
+if not part then
+		return nil
+	end
+
+	if (part.ClassName == "Part" and part:FindFirstChild("ParticleEmitter") and not string.match(tostring(part.ParticleEmitter.Color), "0 1 1 1 0 1 1 1 1 0")) then
+		return "Rift Gem"
+	elseif (part:FindFirstChild("MeshPart") and part.MeshPart and part.MeshPart:FindFirstChild("PointLight") and part.MeshPart.PointLight.Color == Color3.fromRGB(255, 255, 255)) then
+		return "Amulet of the White King"
+	elseif (part:FindFirstChild("MeshPart") and part.MeshPart and part.MeshPart:FindFirstChild("PointLight") and string.match(tostring(part.MeshPart.PointLight.Color), "0.921569, 0, 1")) then
+		return "Lannis Amulet"
+	elseif (string.match(tostring(part.Size), "0.699999988079071, 0.699999988079071, 0.699999988079071") and part:FindFirstChild("Attachment") and part.Attachment and part.Attachment:FindFirstChildOfClass("ParticleEmitter") and string.match(tostring(part.Attachment.ParticleEmitter.Color), "0 0.45098 1 0 0 1 0.482353 1 0 0 ")) then
+		return "Mysterious Artifact"
+	elseif (part.ClassName == "MeshPart" and part.BrickColor.Name == "Black") then
+		return "Night Stone"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://%202520762076%20") then
+		return "Howler Friend"
+	elseif (string.match(tostring(part.Size), "0.699999988079071, 0.699999988079071, 0.699999988079071") and part:FindFirstChild("Attachment") and part.Attachment and part.Attachment:FindFirstChildOfClass("ParticleEmitter") and string.match(tostring(part.Attachment.ParticleEmitter.Color), "0 1 0.8 0 0 1 1 0.501961 0 0 ")) then
+		return "Phoenix Down"
+	elseif (part.ClassName == "Part" and part:FindFirstChild("OrbParticle") and string.match(tostring(part.OrbParticle.Color), "0 0.105882 0.596078 0.596078 0 1 0.105882 0.596078 0.596078 0 ")) then
+		return "Ice Essence"
+	elseif (part.ClassName == "Part" and part:FindFirstChild("OrbParticle") and string.match(tostring(part.OrbParticle.Color), "0 0.596078 0 0.207843 0 1 0.596078 0 0.207843 0 ")) then
+		return "Yaalda"
+	elseif (part.ClassName == "UnionOperation" and part.Color == Color3.fromRGB(111, 113, 125)) then
+		return "Idol of the Forgotten"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://5196782997") then
+		return "Old Ring"
+	elseif (part.ClassName == "Part" and part.Color == Color3.fromRGB(248, 248, 248) and part:FindFirstChild("Mesh")) then
+		return "Opal"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://5204453430") then
+		return "Scroll"
+	elseif (part:FindFirstChild("Mesh") and part.Mesh and part.Mesh.MeshId == "rbxassetid://%202877143560%20" and part:FindFirstChild("ParticleEmitter") and string.match(tostring(part.ParticleEmitter.Color), "0 1 1 1 0 1 1 1 1 0") and part.ClassName == "Part" and tostring(part.Color) == "0.643137, 0.733333, 0.745098") then
+		return "Diamond"
+	elseif (part:FindFirstChild("Mesh") and part.Mesh and part.Mesh.MeshId == "rbxassetid://%202877143560%20" and part:FindFirstChild("ParticleEmitter") and string.match(tostring(part.ParticleEmitter.Color), "0 1 1 1 0 1 1 1 1 0") and part.ClassName == "Part" and part.Color.G > part.Color.R and part.Color.G > part.Color.B) then
+		return "Emerald"
+	elseif (part:FindFirstChild("Mesh") and part.Mesh and part.Mesh.MeshId == "rbxassetid://%202877143560%20" and part:FindFirstChild("ParticleEmitter") and string.match(tostring(part.ParticleEmitter.Color), "0 1 1 1 0 1 1 1 1 0") and part.ClassName == "Part" and part.Color.R > part.Color.G and part.Color.R > part.Color.B) then
+		return "Ruby"
+	elseif (part:FindFirstChild("Mesh") and part.Mesh and part.Mesh.MeshId == "rbxassetid://%202877143560%20" and part:FindFirstChild("ParticleEmitter") and string.match(tostring(part.ParticleEmitter.Color), "0 1 1 1 0 1 1 1 1 0") and part.ClassName == "Part" and part.Color.B > part.Color.G and part.Color.B > part.Color.R) then
+		return "Sapphire"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://5196776695") then
+		return "Ring"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://5204003946") then
+		return "Goblet"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://5196577540") then
+		return "Old Amulet"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://5196551436") then
+		return "Amulet"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://4103271893") then
+		return "Candy"
+	elseif (part.ClassName == "MeshPart" and part.MeshId == "rbxassetid://4027112893") then
+		return "Book"
+	elseif (part.ClassName == "UnionOperation" and string.match(tostring(part.Size), "1, 1.2319462299346924, 1")) then
+		return "Present"
+	elseif (part.ClassName == "UnionOperation" and string.match(tostring(part.Size), "0.8324291706085205, 0.8354113101959229, 1.0985101461410522")) then
+		return "Ornament"
+	end
+
+	return "Azael Horn"
+end
+
+local function scan_workspace()
+	local root = client.Character and client.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	for _, part in workspace:GetChildren() do
+		if part:IsA("BasePart") and part:FindFirstChildWhichIsA("ClickDetector", true)
+			and (part.Position - root.Position).Magnitude <= 1500 then
+
+			local trinket_type = check_trinket(part)
+			if trinket_type then on_trinket_found(part, trinket_type) end
+		end
+	end
+end
+
+workspace.ChildAdded:Connect(function(child)
+	local root = client.Character and client.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	if child:IsA("BasePart") and child:FindFirstChildWhichIsA("ClickDetector", true)
+		and (child.Position - root.Position).Magnitude <= 1500 then
+
+		local trinket_type = check_trinket(child)
+		if trinket_type then on_trinket_found(child, trinket_type) end
+	end
+end)
+
+print("hi")
+scan_workspace()
+print("HII")
