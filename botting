@@ -280,7 +280,10 @@ if not part then
 		return "Present"
 	elseif (part.ClassName == "UnionOperation" and string.match(tostring(part.Size), "0.8324291706085205, 0.8354113101959229, 1.0985101461410522")) then
 		return "Ornament"
+	elseif (part:FindFirstChild("Attachment") and part.Attachment:FindFirstChild("swirl")) then
+    	return "Idol Of War"
 	end
+
 
 	return "Azael Horn"
 end
